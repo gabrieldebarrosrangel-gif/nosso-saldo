@@ -66,8 +66,11 @@ const enc = p => p.split('/').map(encodeURIComponent).join('/');
 let pca = null, conta = null;
 
 async function token() {
-  try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account: conta })).accessToken; }
-  catch (e) { await pca.acquireTokenRedirect({ scopes: SCOPES, account: conta }); return null; }
+  try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account: conta })).accessToken; } catch (e) {}
+  /* sessão renovada sem tela, usando o login da Microsoft guardado no navegador */
+  try { return (await pca.ssoSilent({ scopes: SCOPES, loginHint: conta.username })).accessToken; } catch (e) {}
+  /* último recurso: ida e volta rápida na Microsoft; com "Mantenha-me conectado" ela não pede senha */
+  await pca.acquireTokenRedirect({ scopes: SCOPES, account: conta, loginHint: conta.username }); return null;
 }
 const G = 'https://graph.microsoft.com/v1.0';
 async function api(tk, path) {
@@ -101,7 +104,7 @@ async function baixar(tk) {
   throw new Error('Não consegui abrir a planilha.');
 }
 async function atualizar() {
-  const btn = $('upd'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Atualizando…'; msg('');
+  const btn = $('upd'); if (btn.disabled) return; btn.disabled = true; btn.classList.add('busy'); msg('Atualizando…');
   try {
     const tk = await token(); if (!tk) return;
     const { buf, salvo } = await baixar(tk);
@@ -111,11 +114,11 @@ async function atualizar() {
     const g = XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: true, defval: null });
     data = NS_parse(g, CFG); data.salvo = salvo; store.set('dados', data); render();
     const a = new Date(), sv = salvo ? new Date(salvo) : null;
-    msg(`Atualizado às ${p2(a.getHours())}:${p2(a.getMinutes())}.` + (sv ? ` Planilha salva pela última vez em ${sv.getDate()}/${p2(sv.getMonth()+1)} às ${p2(sv.getHours())}:${p2(sv.getMinutes())}.` : ''));
+    msg(`Atualizado às ${p2(a.getHours())}:${p2(a.getMinutes())}` + (sv ? ` · planilha salva em ${sv.getDate()}/${p2(sv.getMonth()+1)} às ${p2(sv.getHours())}:${p2(sv.getMinutes())}` : ''));
   } catch (e) {
     if (e && e.semArquivo) { pedirLink(); return; }
     msg((e && e.message ? e.message : 'Não consegui atualizar.') + (data ? ' Mostrando o último saldo salvo.' : ''));
-  } finally { btn.disabled = false; btn.textContent = 'Atualizar saldo'; }
+  } finally { btn.disabled = false; btn.classList.remove('busy'); }
 }
 function pedirLink() {
   $('upd').hidden = true;
@@ -155,6 +158,7 @@ async function iniciar() {
 $('upd').addEventListener('click', atualizar);
 $('sair').addEventListener('click', () => { store.set('dados', null); store.set('link', ''); store.set('arquivo', null); pca && pca.logoutRedirect({ account: conta }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); });
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 iniciar();
 setInterval(() => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

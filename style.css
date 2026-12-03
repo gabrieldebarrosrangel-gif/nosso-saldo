@@ -61,3 +61,8 @@ li{display:flex;align-items:center;gap:12px;padding:20px 26px;border-bottom:1px 
 .spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 [hidden]{display:none!important}
+
+.sub{display:flex;align-items:center;gap:14px}
+.ref{color:#fff;margin:0}
+.ref.busy svg{animation:sp .9s linear infinite}
+.gate{background:light-dark(#e6edf9,#16213a);border-bottom:1px solid var(--line)}
