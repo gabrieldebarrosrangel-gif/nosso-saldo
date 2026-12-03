@@ -73,7 +73,7 @@ async function baixar(tk) {
   const urls = [];
   const link = store.get('link', '') || CFG.shareUrl;
   if (link) urls.push(`https://graph.microsoft.com/v1.0/shares/${shareId(link.trim())}/driveItem/content`);
-  else if (CFG.filePath) urls.push(`https://graph.microsoft.com/v1.0/me/drive/root:/${enc(CFG.filePath)}:/content`);
+  if (CFG.filePath) urls.push(`https://graph.microsoft.com/v1.0/me/drive/root:/${enc(CFG.filePath)}:/content`);
   let ult = '';
   for (const u of urls) {
     const r = await fetch(u, { headers: { Authorization: 'Bearer ' + tk } });
