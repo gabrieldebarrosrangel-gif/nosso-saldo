@@ -71,8 +71,9 @@ async function token() {
 }
 async function baixar(tk) {
   const urls = [];
-  if (CFG.shareUrl) urls.push(`https://graph.microsoft.com/v1.0/shares/${shareId(CFG.shareUrl.trim())}/driveItem/content`);
-  if (CFG.filePath) urls.push(`https://graph.microsoft.com/v1.0/me/drive/root:/${enc(CFG.filePath)}:/content`);
+  const link = store.get('link', '') || CFG.shareUrl;
+  if (link) urls.push(`https://graph.microsoft.com/v1.0/shares/${shareId(link.trim())}/driveItem/content`);
+  else if (CFG.filePath) urls.push(`https://graph.microsoft.com/v1.0/me/drive/root:/${enc(CFG.filePath)}:/content`);
   let ult = '';
   for (const u of urls) {
     const r = await fetch(u, { headers: { Authorization: 'Bearer ' + tk } });
@@ -95,7 +96,18 @@ async function atualizar() {
     msg((e && e.message ? e.message : 'Não consegui atualizar.') + (data ? ' Mostrando o último saldo salvo.' : ''));
   } finally { btn.disabled = false; btn.textContent = 'Atualizar saldo'; }
 }
+function pedirLink() {
+  gate('Qual planilha?', 'Cole o link de compartilhamento da planilha do OneDrive (Compartilhar > Copiar link). Fica salvo só neste aparelho.');
+  const g = $('gate'), i = document.createElement('input');
+  i.type = 'url'; i.id = 'lnk'; i.placeholder = 'https://1drv.ms/...'; i.autocomplete = 'off';
+  i.style.cssText = 'font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);width:100%';
+  const k = document.createElement('button'); k.className = 'btn pri'; k.textContent = 'Salvar';
+  k.addEventListener('click', () => { const v = i.value.trim(); if (!/^https:\/\/(1drv\.ms|onedrive\.live\.com|[\w.-]+\.sharepoint\.com)\//.test(v)) { msg('Esse não parece um link do OneDrive.'); return; }
+    store.set('link', v); msg(''); logado(); });
+  g.append(i, k);
+}
 function logado() {
+  if (!store.get('link', '') && !CFG.shareUrl) { $('upd').hidden = true; $('acct').hidden = false; $('who').textContent = 'Conectado como ' + (conta.name || conta.username); pedirLink(); return; }
   $('gate').hidden = true; $('upd').hidden = false; $('acct').hidden = false;
   $('who').textContent = 'Conectado como ' + (conta.name || conta.username);
   if (data) msg(`Última atualização: ${fmtD(data.atualizado)}.`);
@@ -120,7 +132,7 @@ async function iniciar() {
     () => pca.loginRedirect({ scopes: SCOPES, prompt: 'select_account' }));
 }
 $('upd').addEventListener('click', atualizar);
-$('sair').addEventListener('click', () => { store.set('dados', null); pca && pca.logoutRedirect({ account: conta }); });
+$('sair').addEventListener('click', () => { store.set('dados', null); store.set('link', ''); pca && pca.logoutRedirect({ account: conta }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); });
 iniciar();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

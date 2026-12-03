@@ -32,7 +32,8 @@ No OneDrive, clique com o botão direito na planilha > **Compartilhar** > **Copi
 Se sua esposa vai entrar com a conta Microsoft dela, compartilhe a planilha com o e-mail dela (só visualização).
 
 ### 4. Preencher `config.js`
-Coloque o ID do passo 2.5 em `clientId` e o link do passo 3 em `shareUrl`, e salve no GitHub.
+Coloque o ID do passo 2.5 em `clientId`. **Não** coloque o link da planilha no repositório (ele é público):
+o app pede o link na primeira vez em cada aparelho e guarda só nele. Envie o link para sua esposa por mensagem.
 
 ## Instalar
 - **Android (Chrome):** abra o endereço, menu ⋮ > **Instalar app** (ou *Adicionar à tela inicial*).
