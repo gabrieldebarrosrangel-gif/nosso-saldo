@@ -156,5 +156,6 @@ $('upd').addEventListener('click', atualizar);
 $('sair').addEventListener('click', () => { store.set('dados', null); store.set('link', ''); store.set('arquivo', null); pca && pca.logoutRedirect({ account: conta }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); });
 iniciar();
+setInterval(() => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

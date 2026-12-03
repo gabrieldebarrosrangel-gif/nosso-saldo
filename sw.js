@@ -1,5 +1,5 @@
 /* Guarda os arquivos do app para abrir rápido. Dados e login sempre vêm da internet. */
-const V = 'ns-v3';
+const V = 'ns-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'parse.js', 'config.js', 'manifest.webmanifest',
   'vendor/msal-browser.min.js', 'vendor/xlsx.mini.min.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
