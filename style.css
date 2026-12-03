@@ -1,0 +1,63 @@
+
+/* VOICE: app de banco, calmo e direto, igual a um extrato de cartão.
+   IDEA: a tela de extrato do celular, só que nossa.
+   PICTURE: o próprio app: cabeçalho com saldo grande e a lista de lançamentos.
+   COLOUR and TYPE: azul-marinho em degradê, saldo em branco, destaque âmbar; Roboto.
+   LAYOUT: coluna única de celular, centralizada em telas largas. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3f6fb,#0d1320);--card:light-dark(#f3f6fb,#0d1320);--ink:light-dark(#1b2230,#e8edf6);
+ --mut:light-dark(#4c5566,#a3adbf);--line:light-dark(#d5dbe5,#263146);--navy:#0b2556;--navy2:#1f4f9c;
+ --tab:light-dark(#0b2556,#5d8ee6);--tabink:light-dark(#0b2556,#cfe0ff);--out:light-dark(#d93a32,#ff7d72);--in:light-dark(#1d7a46,#5fd393);--amber:#ffbf47}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:520px;margin:0 auto;min-height:100vh;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+header{background:linear-gradient(120deg,var(--navy) 0%,#133a7c 55%,var(--navy2) 100%);color:#fff;
+ padding:calc(env(safe-area-inset-top) + 18px) 26px 26px}
+.top{display:flex;align-items:center;gap:22px}
+.top h1{font-size:30px;font-weight:500;margin:0}
+.brand{margin-left:auto;font-size:13px;opacity:.75;letter-spacing:.02em}
+.icon{background:none;border:0;color:inherit;padding:10px;margin:-10px;border-radius:50%;cursor:pointer;display:grid;place-items:center;min-width:44px;min-height:44px}
+.icon:focus-visible,.seg button:focus-visible,.chip:focus-visible,.btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.sub{color:var(--amber);font-size:30px;font-weight:500;margin:26px 0 18px}
+.lbl{display:flex;align-items:center;gap:16px;font-size:19px;opacity:.95}
+.saldo{font-size:clamp(34px,10vw,42px);font-weight:500;margin-top:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meta{font-size:13px;opacity:.75;margin-top:6px}
+.bar{display:flex;align-items:center;gap:14px;padding:22px 22px 10px 22px}
+.seg{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--tab);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:17px;background:transparent;color:var(--tabink);border:0;border-left:1.5px solid var(--tab);min-height:44px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--tab);color:#fff}
+.filt{color:var(--ink);position:relative}
+.filt .dot{position:absolute;top:8px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.period{padding:4px 24px 6px;font-size:14px;color:var(--mut)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:20px 26px;border-bottom:1px solid var(--line)}
+.n{flex:1}.n b{display:block;font-weight:400;font-size:18px;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n span{color:var(--mut);font-size:16px}
+.v{font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--out)}
+.v.in{color:var(--in)}
+.empty{padding:40px 26px;color:var(--mut);text-align:center}
+.foot{padding:22px 26px calc(env(safe-area-inset-bottom) + 28px);display:grid;gap:10px;font-size:14px;color:var(--mut)}
+.btn{font:inherit;font-size:15px;border:1.5px solid var(--tab);color:var(--tabink);background:transparent;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn input{display:none}
+.msg{min-height:1.2em}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.panel{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:22px 22px calc(env(safe-area-inset-bottom) + 24px)}
+.panel h2{font-size:19px;font-weight:500;margin:0 0 16px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chip{font:inherit;font-size:16px;min-height:48px;border-radius:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--tab);background:var(--tab);color:#fff}
+.sample{display:none;margin:0 22px 6px;padding:8px 12px;border-radius:6px;background:light-dark(#fff4d6,#3a2f12);color:light-dark(#6b4b00,#ffd98a);font-size:13px}
+@media (prefers-reduced-motion:no-preference){li{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+
+.acct{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+.btn.pri{background:var(--tab);color:#fff;border-color:var(--tab);font-weight:500}
+.btn[disabled]{opacity:.6;cursor:wait}
+.link{background:none;border:0;color:var(--tabink);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:44px}
+.gate{padding:34px 26px;display:grid;gap:14px;text-align:center;color:var(--mut)}
+.gate b{color:var(--ink);font-size:18px;font-weight:500}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
