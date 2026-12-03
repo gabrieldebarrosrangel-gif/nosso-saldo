@@ -46,7 +46,9 @@
     const L = [{ d: iso(new Date(ano, mes, 1)), i: -1, n: 'Crédito mensal', v: inicial, t: 'e' }];
     let soma = 0;
     for (let r = rd + 1; r < g.length; r++) {
-      const R = g[r] || [], v = R[cv];
+      const R = g[r] || [];
+      let v = R[cv];
+      if (typeof v === 'string') { const m = v.replace(/r\$|\s/gi, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); v = /^-?\d+(\.\d+)?$/.test(m) ? +m : null; }
       if (typeof v !== 'number' || !v) continue;
       soma += v;
       const d = dia(R[cd], ano, mes) || new Date(ano, mes, 1);

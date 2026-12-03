@@ -69,45 +69,66 @@ async function token() {
   try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account: conta })).accessToken; }
   catch (e) { await pca.acquireTokenRedirect({ scopes: SCOPES, account: conta }); return null; }
 }
-async function baixar(tk) {
-  const urls = [];
+const G = 'https://graph.microsoft.com/v1.0';
+async function api(tk, path) {
+  const r = await fetch(G + path, { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' });
+  if (!r.ok) { const e = new Error(r.status === 404 ? 'Planilha não encontrada.' : r.status === 403 ? 'Esta conta não tem acesso à planilha.' : `Erro ${r.status} ao abrir a planilha.`); e.status = r.status; throw e; }
+  return r;
+}
+const ehPlanilha = it => it && it.file && /controle de despesa/i.test(it.name) && /\.xls[xm]$/i.test(it.name);
+const melhor = lst => lst.filter(ehPlanilha).sort((x, y) => (String(y.name).includes(String(new Date().getFullYear())) - String(x.name).includes(String(new Date().getFullYear()))) || String(y.lastModifiedDateTime).localeCompare(String(x.lastModifiedDateTime)))[0];
+/* Acha a planilha sem precisar de link: 1) link salvo, 2) busca no OneDrive de quem entrou, 3) arquivos compartilhados com essa conta. */
+async function localizar(tk) {
   const link = store.get('link', '') || CFG.shareUrl;
-  if (link) urls.push(`https://graph.microsoft.com/v1.0/shares/${shareId(link.trim())}/driveItem/content`);
-  if (CFG.filePath) urls.push(`https://graph.microsoft.com/v1.0/me/drive/root:/${enc(CFG.filePath)}:/content`);
-  let ult = '';
-  for (const u of urls) {
-    const r = await fetch(u, { headers: { Authorization: 'Bearer ' + tk } });
-    if (r.ok) return r.arrayBuffer();
-    ult = r.status === 404 ? 'Planilha não encontrada.' : r.status === 403 ? 'Esta conta não tem acesso à planilha.' : `Erro ${r.status} ao abrir a planilha.`;
+  if (link) { try { const it = await (await api(tk, `/shares/${shareId(link.trim())}/driveItem?$select=id,name,parentReference`)).json(); return { d: it.parentReference.driveId, i: it.id }; } catch (e) {} }
+  try { const it = await (await api(tk, `/me/drive/root:/${enc(CFG.filePath)}?$select=id,name,parentReference,file`)).json(); return { d: it.parentReference.driveId, i: it.id }; } catch (e) {}
+  try { const r = await (await api(tk, `/me/drive/root/search(q='Controle de despesas')?$select=id,name,parentReference,file,lastModifiedDateTime&$top=50`)).json();
+    const it = melhor(r.value || []); if (it) return { d: it.parentReference.driveId, i: it.id }; } catch (e) {}
+  try { const r = await (await api(tk, `/me/drive/sharedWithMe`)).json();
+    const it = melhor((r.value || []).map(x => ({ ...x, ...(x.remoteItem || {}), file: (x.remoteItem || x).file }))); if (it) return { d: it.parentReference.driveId, i: it.id }; } catch (e) {}
+  return null;
+}
+async function baixar(tk) {
+  let loc = store.get('arquivo', null);
+  for (let tent = 0; tent < 2; tent++) {
+    if (!loc) { loc = await localizar(tk); if (!loc) { const e = new Error('Não encontrei a planilha nesta conta.'); e.semArquivo = true; throw e; } store.set('arquivo', loc); }
+    try {
+      const meta = await (await api(tk, `/drives/${loc.d}/items/${loc.i}?$select=name,lastModifiedDateTime`)).json();
+      const buf = await (await api(tk, `/drives/${loc.d}/items/${loc.i}/content`)).arrayBuffer();
+      return { buf, salvo: meta.lastModifiedDateTime };
+    } catch (e) { if (e.status === 404 || e.status === 403) { store.set('arquivo', null); loc = null; continue; } throw e; }
   }
-  throw new Error(ult || 'Configure o link da planilha.');
+  throw new Error('Não consegui abrir a planilha.');
 }
 async function atualizar() {
   const btn = $('upd'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Atualizando…'; msg('');
   try {
     const tk = await token(); if (!tk) return;
-    const wb = XLSX.read(await baixar(tk), { type: 'array', cellDates: true });
+    const { buf, salvo } = await baixar(tk);
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
     const aba = wb.SheetNames.find(n => n.trim().toLowerCase() === (CFG.aba || 'Ticket').toLowerCase()) || wb.SheetNames.find(n => /ticket/i.test(n));
     if (!aba) throw new Error('Não achei a aba Ticket na planilha.');
     const g = XLSX.utils.sheet_to_json(wb.Sheets[aba], { header: 1, raw: true, defval: null });
-    data = NS_parse(g, CFG); store.set('dados', data); render();
-    const a = new Date(); msg(`Atualizado hoje às ${p2(a.getHours())}:${p2(a.getMinutes())}.`);
+    data = NS_parse(g, CFG); data.salvo = salvo; store.set('dados', data); render();
+    const a = new Date(), sv = salvo ? new Date(salvo) : null;
+    msg(`Atualizado às ${p2(a.getHours())}:${p2(a.getMinutes())}.` + (sv ? ` Planilha salva pela última vez em ${sv.getDate()}/${p2(sv.getMonth()+1)} às ${p2(sv.getHours())}:${p2(sv.getMinutes())}.` : ''));
   } catch (e) {
+    if (e && e.semArquivo) { pedirLink(); return; }
     msg((e && e.message ? e.message : 'Não consegui atualizar.') + (data ? ' Mostrando o último saldo salvo.' : ''));
   } finally { btn.disabled = false; btn.textContent = 'Atualizar saldo'; }
 }
 function pedirLink() {
-  gate('Qual planilha?', 'Cole o link de compartilhamento da planilha do OneDrive (Compartilhar > Copiar link). Fica salvo só neste aparelho.');
+  $('upd').hidden = true;
+  gate('Qual planilha?', 'Não encontrei a planilha nesta conta. Cole o link de compartilhamento da planilha do OneDrive (Compartilhar > Copiar link). Fica salvo só neste aparelho.');
   const g = $('gate'), i = document.createElement('input');
   i.type = 'url'; i.id = 'lnk'; i.placeholder = 'https://1drv.ms/...'; i.autocomplete = 'off';
   i.style.cssText = 'font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);width:100%';
   const k = document.createElement('button'); k.className = 'btn pri'; k.textContent = 'Salvar';
   k.addEventListener('click', () => { const v = i.value.trim(); if (!/^https:\/\/(1drv\.ms|onedrive\.live\.com|[\w.-]+\.sharepoint\.com)\//.test(v)) { msg('Esse não parece um link do OneDrive.'); return; }
-    store.set('link', v); msg(''); logado(); });
+    store.set('link', v); store.set('arquivo', null); msg(''); logado(); });
   g.append(i, k);
 }
 function logado() {
-  if (!store.get('link', '') && !CFG.shareUrl) { $('upd').hidden = true; $('acct').hidden = false; $('who').textContent = 'Conectado como ' + (conta.name || conta.username); pedirLink(); return; }
   $('gate').hidden = true; $('upd').hidden = false; $('acct').hidden = false;
   $('who').textContent = 'Conectado como ' + (conta.name || conta.username);
   if (data) msg(`Última atualização: ${fmtD(data.atualizado)}.`);
@@ -132,7 +153,7 @@ async function iniciar() {
     () => pca.loginRedirect({ scopes: SCOPES, prompt: 'select_account' }));
 }
 $('upd').addEventListener('click', atualizar);
-$('sair').addEventListener('click', () => { store.set('dados', null); store.set('link', ''); pca && pca.logoutRedirect({ account: conta }); });
+$('sair').addEventListener('click', () => { store.set('dados', null); store.set('link', ''); store.set('arquivo', null); pca && pca.logoutRedirect({ account: conta }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conta && !$('upd').disabled) atualizar(); });
 iniciar();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
